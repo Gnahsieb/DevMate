@@ -1,0 +1,12 @@
+singleton ManagerPalette 1.0 ManagerPalette.qml
+ActionButton 1.0 ActionButton.qml
+FlatTool 1.0 FlatTool.qml
+CompactIconButton 1.0 CompactIconButton.qml
+Field 1.0 Field.qml
+SoftCheck 1.0 SoftCheck.qml
+ToolChoice 1.0 ToolChoice.qml
+WorkspaceSidebar 1.0 WorkspaceSidebar.qml
+SidebarEntry 1.0 SidebarEntry.qml
+ComponentMark 1.0 ComponentMark.qml
+WorkspaceTitle 1.0 WorkspaceTitle.qml
+WorkspaceStatus 1.0 WorkspaceStatus.qml

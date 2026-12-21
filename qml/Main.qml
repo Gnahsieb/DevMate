@@ -1013,9 +1013,19 @@ ApplicationWindow {
         property int componentIndex: -1
         property bool hasPackage: false
         property string selectedVersion: ""
+        property var versions: []
+        function refreshVersions() {
+            versions = visible && hasPackage ? manager.nodeCatalogSnapshot() : []
+        }
+        onVisibleChanged: refreshVersions()
+        onHasPackageChanged: refreshVersions()
+        Connections {
+            target: manager
+            function onNodeCatalogChanged() { componentConfig.refreshVersions() }
+        }
         property var filteredVersions: {
             var query = nodeSearch.text.trim().toLowerCase()
-            return manager.nodeCatalog.filter(function(item) { return !query || item.label.toLowerCase().indexOf(query) >= 0 || item.version.indexOf(query) >= 0 })
+            return versions.filter(function(item) { return !query || item.label.toLowerCase().indexOf(query) >= 0 || item.version.indexOf(query) >= 0 })
         }
         function openFor(componentIndex, data) {
             this.componentIndex = componentIndex

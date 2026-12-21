@@ -52,3 +52,11 @@ __pycache__/
 Thumbs.db
 Desktop.ini
 .DS_Store
+
+# Share the unpacked DevMate application only
+!/dist-vs/
+/dist-vs/*
+!/dist-vs/项目管理器.exe
+!/dist-vs/_internal/
+!/dist-vs/_internal/**
+!/dist-vs/快速启动说明.txt

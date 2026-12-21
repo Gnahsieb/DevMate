@@ -1,0 +1,1 @@
+﻿Windows x64 快速启动：安装 Git LFS 后拉取仓库，直接双击同目录的 项目管理器.exe。请保留 _internal。若已拉取但缺少大文件，请在仓库中执行 git lfs pull。无需安装 Python。个人设置保存在 data 目录。

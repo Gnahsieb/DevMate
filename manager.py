@@ -630,6 +630,11 @@ class Manager(QObject):
     def currentIndex(self):
         return self._index
 
+    @Slot(result="QVariantList")
+    def nodeCatalogSnapshot(self):
+        # QML sequence properties re-read their getter on each indexed access.
+        return self.nodeCatalog
+
     @Property("QVariantList", notify=nodeCatalogChanged)
     def nodeCatalog(self):
         _, _, installed = installed_node_versions()
