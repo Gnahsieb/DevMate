@@ -1,0 +1,54 @@
+# Local workspaces, AI conversations, settings and generated packages
+/data/
+/发布包/
+/workspace-location.txt
+/outputs/
+/release-backups/
+/release-validation-temp/
+/preview-temp/
+*.lnk
+*.log
+*.bak
+*.tmp
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Python environments and downloads
+/vendor/
+/vendor-stable/
+/wheels/
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+
+# PyInstaller builds, local experiments and historical copies
+/build/
+/build-*/
+/dist/
+/dist-*/
+/*.spec
+!/项目管理器.spec
+*.exe
+*.dll
+*.zip
+*.whl
+/legacy-winforms/
+/MIGRATION.md
+
+# Local editor and operating system files
+.idea/
+.vscode/
+.vs/
+.svn/
+Thumbs.db
+Desktop.ini
+.DS_Store
