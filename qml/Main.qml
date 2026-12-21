@@ -1234,10 +1234,11 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     ColumnLayout {
                         spacing: 3
-                        Text { text: "外观与宠物"; color: ink; font.pixelSize: 23; font.weight: Font.Bold }
-                        Text { text: "调整界面主题、桌面宠物和健康提醒"; color: muted; font.pixelSize: 12 }
+                        Text { text: "设置"; color: ink; font.pixelSize: 23; font.weight: Font.Bold }
+                        Text { text: "外观、桌面宠物和健康提醒"; color: muted; font.pixelSize: 12 }
                     }
                     Item { Layout.fillWidth: true }
+                    ActionButton { objectName: "settingsTools"; text: "开发工具"; onClicked: ideDialog.open() }
                     ActionButton {
                         objectName: "settingsModels"; text: "AI 模型"
                         enabled: !manager.workbench.busy
@@ -1305,6 +1306,93 @@ ApplicationWindow {
                     Item { Layout.fillWidth: true }
                     ActionButton { text: "取消"; onClicked: settings.close() }
                     ActionButton { text: "保存设置"; primary: true; onClicked: { manager.setReminderSettings(drinkEnabled.checked, drinkMinutes.value, standEnabled.checked, standMinutes.value); settings.close() } }
+                }
+            }
+        }
+    }
+    Dialog {
+        id: ideDialog; objectName: "ideDialog"; modal: true; width: Math.min(window.width - 48, 780)
+        height: 420; padding: 24; header: null
+        parent: Overlay.overlay; anchors.centerIn: parent
+        property string pending: ""
+        property string errorText: ""
+        onAboutToShow: {
+            errorText = ""
+            for (let i = 0; i < tools.count; ++i) {
+                const row = tools.itemAt(i)
+                row.path = manager.idePath(row.modelData)
+            }
+        }
+        Connections {
+            target: manager
+            function onIdeDetected(app, path) {
+                if (app !== ideDialog.pending) return
+                ideDialog.pending = ""
+                if (!path) {
+                    ideDialog.errorText = "未检测到 " + app + "，请手动选择程序文件"
+                    return
+                }
+                for (let i = 0; i < tools.count; ++i)
+                    if (tools.itemAt(i).modelData === app) tools.itemAt(i).path = path
+            }
+        }
+        background: Rectangle { color: surface; radius: 20; border.color: line }
+        contentItem: ColumnLayout {
+            spacing: 10
+            Text { text: "开发工具路径"; color: ink; font.pixelSize: 21; font.weight: Font.Bold }
+            Text { text: "所有方案共用。可粘贴程序路径或选择文件，清空并保存后恢复自动查找。"; color: muted; font.pixelSize: 13 }
+            Repeater {
+                id: tools
+                model: ["Visual Studio", "VS Code", "HBuilderX"]
+                delegate: ColumnLayout {
+                    required property string modelData
+                    required property int index
+                    property alias path: entry.text
+                    Layout.fillWidth: true; spacing: 5
+                    Text { text: modelData; color: ink; font.pixelSize: 14; font.weight: Font.DemiBold }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Field {
+                            id: entry; objectName: "idePath" + index
+                            Layout.fillWidth: true; Layout.minimumWidth: 80; Layout.preferredWidth: 300; Layout.preferredHeight: 38
+                            enabled: ideDialog.pending !== modelData
+                            placeholderText: "自动查找 " + ["devenv.exe", "Code.exe", "HBuilderX.exe"][index]
+                            onTextChanged: ideDialog.errorText = ""
+                        }
+                        ActionButton {
+                            text: "选择文件"; enabled: entry.enabled
+                            onClicked: {
+                                const file = manager.chooseIde(modelData)
+                                if (file) entry.text = file
+                            }
+                        }
+                        ActionButton {
+                            text: ideDialog.pending === modelData ? "检测中…" : "自动检测"
+                            enabled: !ideDialog.pending
+                            onClicked: {
+                                ideDialog.errorText = ""
+                                ideDialog.pending = modelData
+                                manager.detectIde(modelData)
+                            }
+                        }
+                    }
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Text { Layout.fillWidth: true; text: ideDialog.errorText; color: "#d63c51"; wrapMode: Text.Wrap; font.pixelSize: 12 }
+                ActionButton { text: "取消"; onClicked: ideDialog.close() }
+                ActionButton {
+                    objectName: "saveIdePaths"; text: "保存路径"; primary: true; enabled: !ideDialog.pending
+                    onClicked: {
+                        let values = {}
+                        for (let i = 0; i < tools.count; ++i) {
+                            const row = tools.itemAt(i)
+                            values[row.modelData] = row.path
+                        }
+                        ideDialog.errorText = manager.saveIdePaths(values)
+                        if (!ideDialog.errorText) ideDialog.close()
+                    }
                 }
             }
         }

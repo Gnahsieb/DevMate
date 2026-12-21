@@ -28,6 +28,7 @@ from PySide6.QtQml import QQmlApplicationEngine
 from PySide6.QtWidgets import QApplication
 from svn_support import agent_message, repository_url, tortoise_proc, tortoise_registry_error, working_copy
 from workbench import Workbench
+import vs_start
 
 
 BASE = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
@@ -333,6 +334,9 @@ def ide_target(component, path):
     return path
 
 
+IDE_FILES = {"Visual Studio": "devenv.exe", "VS Code": "Code.exe", "HBuilderX": "HBuilderX.exe"}
+
+
 def find_ide(app):
     if app == "VS Code":
         code_command = shutil.which("code.cmd")
@@ -347,10 +351,14 @@ def find_ide(app):
         pf86 = Path(os.getenv("ProgramFiles(x86)", r"C:\Program Files (x86)"))
         vswhere = pf86 / "Microsoft Visual Studio/Installer/vswhere.exe"
         if vswhere.exists():
-            found = external_run([str(vswhere), "-latest", "-products", "*", "-find", r"Common7\IDE\devenv.exe"],
-                                   capture_output=True, text=True, creationflags=CREATE_NO_WINDOW).stdout.strip().splitlines()
-            if found and Path(found[0]).exists():
-                return str(Path(found[0]))
+            try:
+                result = external_run([str(vswhere), "-products", "*", "-utf8", "-find", r"Common7\IDE\devenv.exe"],
+                                      capture_output=True, encoding="utf-8-sig", timeout=5, creationflags=CREATE_NO_WINDOW)
+                for path in result.stdout.splitlines():
+                    if Path(path).is_file():
+                        return path
+            except (OSError, UnicodeError, subprocess.TimeoutExpired):
+                pass
         options = [shutil.which("devenv.exe")]
     return next((str(p) for p in options if p and Path(p).is_file()), None)
 
@@ -536,6 +544,9 @@ class Manager(QObject):
             settings = {}
             theme = None
         self._theme = theme if theme in ("白色", "数码宝贝") else "白色"
+        paths = settings.get("idePaths")
+        self._ide_paths = {app: paths[app] for app in IDE_FILES
+                           if isinstance(paths, dict) and isinstance(paths.get(app), str)}
         self._pet_enabled = bool(settings.get("petEnabled", True))
         self._drink_reminder_enabled = bool(settings.get("drinkReminderEnabled", False))
         self._drink_interval = max(5, min(240, int(settings.get("drinkInterval", 45))))
@@ -1130,8 +1141,49 @@ class Manager(QObject):
             self.themeChanged.emit()
             self.set_status("界面皮肤已切换为“" + name + "”")
 
-    def _save_settings(self):
-        SETTINGS.write_text(json.dumps({
+    ideDetected = Signal(str, str)
+
+    @Slot(str, result=str)
+    def idePath(self, app):
+        return self._ide_paths.get(app, "")
+
+    @Slot(str, result=str)
+    def chooseIde(self, app):
+        from PySide6.QtWidgets import QFileDialog
+        current = self.idePath(app)
+        return QFileDialog.getOpenFileName(None, "选择 " + app, current,
+                                           f"{app} ({IDE_FILES[app]})")[0]
+
+    @Slot(str)
+    def detectIde(self, app):
+        def detect():
+            self.ideDetected.emit(app, find_ide(app) or "")
+        threading.Thread(target=detect, daemon=True).start()
+
+    @Slot("QVariantMap", result=str)
+    def saveIdePaths(self, values):
+        paths = {}
+        for app, filename in IDE_FILES.items():
+            value = values.get(app, "").strip().strip('"')
+            if not value:
+                continue
+            path = Path(value)
+            if path.is_dir():
+                path /= filename
+            if not path.is_absolute() or path.name.lower() != filename.lower() or not path.is_file():
+                return f"{app} 路径无效，请选择 {filename}"
+            paths[app] = str(path)
+        try:
+            self._save_settings(paths)
+        except OSError as exc:
+            return f"保存失败：{exc}"
+        self._ide_paths = paths
+        return ""
+
+    def _save_settings(self, paths=None):
+        temp = SETTINGS.with_suffix(".json.tmp")
+        temp.write_text(json.dumps({
+            "idePaths": self._ide_paths if paths is None else paths,
             "theme": self._theme,
             "petEnabled": self._pet_enabled,
             "drinkReminderEnabled": self._drink_reminder_enabled,
@@ -1139,6 +1191,8 @@ class Manager(QObject):
             "standReminderEnabled": self._stand_reminder_enabled,
             "standInterval": self._stand_interval,
         }, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        temp.replace(SETTINGS)
 
     @Slot(bool)
     def setPetEnabled(self, enabled):
@@ -1254,8 +1308,8 @@ class Manager(QObject):
                     if not (c.get("open") or c.get("run")):
                         continue
                     try:
-                        self.launch(profile, c, component_index)
-                        results.append(c["name"] + " 已处理")
+                        result = self.launch(profile, c, component_index)
+                        results.append(result or c["name"] + " 已处理")
                     except Exception as exc:
                         results.append(c["name"] + "：" + str(exc))
                 self.statusReady.emit("；".join(results) if results else "未勾选任何操作")
@@ -1275,13 +1329,21 @@ class Manager(QObject):
             raise RuntimeError("路径不存在：" + str(target))
         default_ide_run = c["app"] in ("Visual Studio", "HBuilderX") and not c.get("command", "").strip()
         needs_ide = bool(c.get("open")) or default_ide_run
-        ide = find_ide(c.get("app")) if needs_ide else None
-        if needs_ide and not ide:
-            raise RuntimeError("未找到 " + c.get("app", "开发工具"))
+        app = c.get("app")
+        ide = (self.idePath(app) or find_ide(app)) if needs_ide else None
+        if needs_ide and (not ide or not Path(ide).is_file()):
+            raise RuntimeError(f"未找到 {app}，请在「设置 → 开发工具」中选择 {IDE_FILES.get(app, '程序文件')}")
         elevated = bool(c.get("elevated", False))
         needs_elevation = elevated and not is_administrator()
         if c["app"] == "Visual Studio" and default_ide_run:
-            open_visual_studio(ide, ide_target(c, target), bool(c.get("run")), elevated)
+            solution = ide_target(c, target)
+            if c.get("run"):
+                with shell_apartment():
+                    status = vs_start.start(solution, lambda: open_visual_studio(ide, solution, True, elevated))
+                message = c["name"] + " " + status
+                self.feedback.emit("success", message)
+                return message
+            open_visual_studio(ide, solution, False, elevated)
             return
         if c["app"] == "HBuilderX" and not c.get("command", "").strip():
             cli = Path(ide).with_name("cli.exe")
@@ -1366,10 +1428,12 @@ class Manager(QObject):
 
         def work():
             try:
-                self.launch(p, c, index)
+                message = self.launch(p, c, index)
+                if message:
+                    self.statusReady.emit(message)
             except Exception as exc:
                 self.statusReady.emit("启动失败：" + str(exc))
-                self.feedback.emit("error", "启动失败！")
+                self.feedback.emit("error", str(exc))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -2016,11 +2080,13 @@ class Manager(QObject):
         self.set_status(message)
 
 
-def main():
+def main(workspace=None):
     global BASE, DATA, PROJECTS, SETTINGS, SVN_STATE
     workspace_config = BASE / "workspace-location.txt"
-    if getattr(sys, "frozen", False) and workspace_config.is_file():
-        BASE = Path(workspace_config.read_text(encoding="utf-8-sig").strip()).resolve(strict=True)
+    if workspace is None and getattr(sys, "frozen", False) and workspace_config.is_file():
+        workspace = workspace_config.read_text(encoding="utf-8-sig").strip()
+    if workspace is not None:
+        BASE = Path(workspace).resolve(strict=True)
         if not BASE.is_dir():
             raise NotADirectoryError(str(BASE))
         DATA = BASE / "data"

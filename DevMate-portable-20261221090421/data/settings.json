@@ -1,0 +1,12 @@
+{
+  "idePaths": {
+    "Visual Studio": "E:\\VS2022Enterprise\\VS1\\Common7\\IDE\\devenv.exe",
+    "VS Code": "E:\\ruanjian\\VSCode\\Microsoft VS Code\\Code.exe"
+  },
+  "theme": "白色",
+  "petEnabled": false,
+  "drinkReminderEnabled": false,
+  "drinkInterval": 45,
+  "standReminderEnabled": false,
+  "standInterval": 60
+}

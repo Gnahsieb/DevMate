@@ -12,6 +12,12 @@ DevMate 是一款 Windows 桌面开发工作台。把后端、Service、前端�
 
 [系统功能说明](系统功能说明.md) · [AI 模型与权限说明](AI模型使用说明.md)
 
+## 配置开发工具
+
+打开左下角「设置 → 开发工具」。三个工具分别选择 `devenv.exe`、`Code.exe`、`HBuilderX.exe`，也可以粘贴包含对应程序的目录。HBuilderX 运行 Android 还需要同目录的 `cli.exe`。
+
+点击「自动检测」会把检测到的路径填入输入框。点击「保存路径」后，当前工作区的所有方案共用这些路径。清空某一项并保存后，该工具会在使用时自动查找。路径保存在工作区的 `data/settings.json` 中。
+
 ## 源码启动（Windows x64）
 
 安装 Python 3.12 后，在源码根目录打开 PowerShell，依次运行以下命令。

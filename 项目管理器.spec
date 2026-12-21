@@ -1,8 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
+import sys
+
+folder_build = '--onedir' in sys.argv[1:]
 
 a = Analysis(
     ['manager.py'],
-    pathex=['vendor-stable'],
+    pathex=['vendor-stable', 'vendor-stable/win32', 'vendor-stable/win32/lib'],
     binaries=[],
     datas=[('qml', 'qml'), ('project-manager-icon.png', '.'), ('project-manager.ico', '.')],
     hiddenimports=[],
@@ -21,9 +24,9 @@ pyz = PYZ(a.pure)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.datas,
-    [],
+    [] if folder_build else a.binaries,
+    [] if folder_build else a.datas,
+    exclude_binaries=folder_build,
     name='项目管理器',
     debug=False,
     bootloader_ignore_signals=False,
@@ -31,7 +34,7 @@ exe = EXE(
     upx=True,
     upx_exclude=[],
     # The app is installed in the current user's profile.
-    runtime_tmpdir=r'%LOCALAPPDATA%\ProjectManager\Runtime',
+    runtime_tmpdir=None if folder_build else r'%LOCALAPPDATA%\ProjectManager\Runtime',
     console=False,
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -40,3 +43,6 @@ exe = EXE(
     entitlements_file=None,
     icon=['project-manager.ico'],
 )
+
+if folder_build:
+    app = COLLECT(exe, a.binaries, a.datas, name='DevMate', upx=False)
